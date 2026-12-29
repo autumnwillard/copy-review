@@ -225,7 +225,7 @@ ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; b
     <ol class="howto">
       <li><strong>Accept</strong> takes the proposed text as written. <strong>Reject</strong> keeps the current text. <strong>Edit</strong> opens a box with the proposed text so you can write your own version, plus a note.</li>
       <li>Struck text in red is what the edit removes. Yellow is what it adds.</li>
-      <li>Changes autosave a moment after you make them. <strong>Save</strong> saves right now; <strong>Load</strong> brings back the last saved set. If saving ever fails, use <strong>Copy decisions as JSON</strong> and paste it to Claude.</li>
+      <li id="howto-save">Changes autosave a moment after you make them. <strong>Save</strong> saves right now; <strong>Load</strong> brings back the last saved set. If saving ever fails, use <strong>Copy decisions as JSON</strong> and paste it to Claude.</li>
     </ol>
     <div id="copy-fallback" hidden>
       <label for="copy-text" class="display" style="font-size:1.2rem">Select all and copy</label>
@@ -577,6 +577,7 @@ ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; b
   function lsRead() { try { var r = localStorage.getItem(LS_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
   function scheduleSave() {
     dirty = true; lsWrite();
+    if (META.local) { setStatus("Saved in this browser " + stamp()); return; }
     if (!docRef) { setStatus(db === false ? "Not saved online. Use Copy decisions as JSON." : "Saved in this browser only", db === false); return; }
     if (!loaded) return;
     setStatus("Unsaved changes…");
@@ -647,7 +648,13 @@ ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; b
   $("btn-copy").addEventListener("click", copyJson);
   document.addEventListener("focusout", function () { if (filter === "undecided") setTimeout(function () { applyFilter(true); }, 0); });
 
-  if (window.claude && typeof window.claude.use === "function") {
+  if (META.local) {
+    db = false;
+    $("btn-save").hidden = true; $("btn-load").hidden = true;
+    $("btn-copy").classList.add("btn--primary");
+    $("howto-save").innerHTML = "This page is a file on your computer. Your choices save in this browser as you go. When you're done, click <strong>Copy decisions as JSON</strong> and paste it to Claude.";
+    setStatus(local ? "Restored from this browser" : "Saves in this browser");
+  } else if (window.claude && typeof window.claude.use === "function") {
     window.claude.use("db").then(function (ns) {
       if (!ns) { db = false; setStatus("Online saving unavailable. Use Copy decisions as JSON.", true); return; }
       db = ns; docRef = ns.doc(DOC_PATH);

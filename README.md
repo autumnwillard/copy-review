@@ -10,6 +10,7 @@ I built it because a wall of 112 suggested edits in a chat window is no way to l
 2. A sub-agent reads everything and writes up its edits, with a reason for each one.
 3. Claude builds an approval page where you go through them one at a time. It saves as you go.
 4. You say you're done, and Claude applies exactly what you approved.
+5. It asks whether you want to keep the approval page or delete it.
 
 It isn't allowed to invent facts. If an edit needs a number you haven't given it, it asks you.
 
@@ -35,7 +36,7 @@ git clone https://github.com/autumnwillard/copy-review.git ~/.claude/skills/copy
 
 It's worth reading [SKILL.md](SKILL.md) before you install it, same as any skill. Then start a new Claude Code session.
 
-You'll need Python 3, and a claude.ai login that can publish artifacts for the approval page.
+You'll need Python 3. The online approval page also needs a claude.ai login that can publish artifacts. The local one doesn't.
 
 ## Use
 
@@ -43,12 +44,15 @@ You'll need Python 3, and a claude.ai login that can publish artifacts for the a
 /copy-review the site
 /copy-review docs/ as patrick mckenzie
 /copy-review resume.md, read as a hiring manager
+/copy-review the pricing page, keep it local
 ```
 
 ## Good to know
 
-- The approval page is published as a private artifact on claude.ai, and it includes the text being reviewed. Don't use it on anything you can't put there.
-- The page loads its fonts from Google Fonts.
+- By default the approval page is a private artifact on claude.ai, and it includes the text being reviewed. It stays in your account until you delete it.
+- To keep the page off claude.ai, ask for a local one. It opens as a file in your browser, contacts nothing, and you paste your decisions back at the end.
+- Claude reads your text either way, so don't use this on anything you can't share with Claude.
+- The claude.ai version loads its fonts from Google Fonts.
 
 ## License
 

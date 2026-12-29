@@ -1,12 +1,12 @@
 ---
 name: copy-review
-description: Blunt editorial copy review with a click-through approval page. The user picks who reviews it (Jason Fried & DHH, Patrick McKenzie, a hiring manager, or a reviewer they added). A sub-agent edits the copy that way (cuts filler, redundancy, corporate-speak and AI cadence; keeps the author's voice and every fact), writes a COPY-REVIEW.md, then Claude publishes a private Artifact where the user accepts, rejects or rewrites each edit, and applies the saved decisions. Use when the user asks to copyedit, copy-review, proofread, tighten, "edit my copy like DHH", or "read this as a hiring manager would" for a website, docs, a résumé, a README, or any writing in a project, runs /copy-review, or wants to add or change a copy reviewer.
+description: Blunt editorial copy review with a click-through approval page. The user picks who reviews it (Jason Fried & DHH, Patrick McKenzie, a hiring manager, or a reviewer they added). A sub-agent edits the copy that way (cuts filler, redundancy, corporate-speak and AI cadence; keeps the author's voice and every fact), writes a COPY-REVIEW.md, then Claude builds an approval page (a private Artifact, or a local file) where the user accepts, rejects or rewrites each edit, and applies the saved decisions. Use when the user asks to copyedit, copy-review, proofread, tighten, "edit my copy like DHH", or "read this as a hiring manager would" for a website, docs, a résumé, a README, or any writing in a project, runs /copy-review, or wants to add or change a copy reviewer.
 argument-hint: "[what to review] [as <reviewer>], e.g. 'docs/ as patrick mckenzie'"
 ---
 
 # Copy review
 
-Five phases. Check in with the user between phases 2→3 and 4→5. Don't skip the approval page: the whole point is that the user decides every change.
+Six phases. Check in with the user between phases 2→3 and 4→5. Don't skip the approval page: the whole point is that the user decides every change.
 
 Files in this skill folder (`~/.claude/skills/copy-review/`):
 - `reviewers/`: one file per reviewer; `reviewers/README.md` explains the format
@@ -31,6 +31,7 @@ Work out, from the request and the project:
 4. **Output path:** a notes folder that isn't published, e.g. `.notes/copy/COPY-REVIEW.md`; check it's gitignored or ask. If a COPY-REVIEW.md exists there already, use a dated name (`COPY-REVIEW-2026-10-15.md`).
 5. **Voice and audience:** from the rules files, or ask one short question.
 6. **Reviewer:** see "Pick the reviewer" below.
+7. **Where the approval page goes:** claude.ai (default) or a local file. Use local when the user asks for it, when artifact tools aren't available, or when the project's rules or the text itself suggest it shouldn't be uploaded; in that last case say why and let them choose. Otherwise don't ask, just mention that local is an option.
 
 Ask only what you can't find. Then go.
 
@@ -68,7 +69,9 @@ Write a small extra JSON (in your scratchpad) recording what you applied; the pa
              "E2": {"status": "replaced", "live": "the text now in the file"}}}
 ```
 
-## Phase 4: Build and publish the approval page
+## Phase 4: Build the approval page
+
+For a **local file**, skip steps 1, 4 and 5. In step 2, add `--local` and write the page beside COPY-REVIEW.md (`-o <notes folder>/copy-review.html`), after checking that folder is gitignored. Give the user the file's full path to open in a browser, and tell them their choices save in that browser and that they finish by clicking "Copy decisions as JSON" and pasting it here. Never publish a page they asked to keep local. Local only means the page isn't uploaded: Claude still reads the text to review it, so say that if they're choosing local for confidentiality.
 
 1. Load the `artifact-design` and `artifact-capabilities` skills (required before publishing an artifact; the page uses the `db` capability).
 2. Build (Python, isolated mode):
@@ -76,7 +79,7 @@ Write a small extra JSON (in your scratchpad) recording what you applied; the pa
    ```bash
    python3 -I ~/.claude/skills/copy-review/build_page.py <path>/COPY-REVIEW.md \
      --root <project root> --title "<2–4 word name, e.g. Site copy review>" \
-     [--extra <scratchpad>/extra.json] [--applied A1,W2] \
+     [--extra <scratchpad>/extra.json] [--applied A1,W2] [--local] \
      -o <scratchpad>/copy-review.html --json <scratchpad>/copy-review.json
    ```
 
@@ -109,3 +112,13 @@ When the user says they're done (or pastes JSON from "Copy decisions as JSON"):
 6. Build and verify: run the project's build or tests; grep that every accepted/edited Proposed text is now present and its Current text gone; for a site, look at one or two changed pages if there's a way to.
 7. Commit on the project's working branch (follow its rules; never push or deploy without asking), with a message like `Copy: apply review decisions (N accepted, M edited, K cut)`.
 8. Report: counts (accepted / edited / rejected / undecided), every note and what you did with it, any instruction you couldn't carry out, and anything that needs the user's answer. Offer to update the review page so the applied edits show as done, or to run a second, lighter pass.
+
+## Phase 6: Clean up
+
+Once the decisions are applied and the user has no more changes, ask whether to keep or delete the approval page. Say what's there: the reviewed text, their decisions and their notes.
+
+- **On claude.ai:** it stays in their account until it's deleted, and deleting is permanent. Delete it only after a clear yes, only the page from this review, and only if every decision and note is applied or listed as open. If no delete tool is available, give them the link and say they can delete it there.
+- **Local file:** delete only the `copy-review.html` you built, after a clear yes. Choices saved in their browser stay until they clear its site data.
+- COPY-REVIEW.md stays unless they ask to remove it too.
+
+If they don't answer, keep everything.

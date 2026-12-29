@@ -6,6 +6,8 @@ Usage (run with `python3 -I` so nothing in the cwd shadows the stdlib):
   python3 -I build_page.py REVIEW.md -o page.html [--json data.json]
       [--extra extra.json] [--applied A1,W2] [--title "Site copy review"]
   python3 -I build_page.py --data data.json -o page.html     # skip parsing
+  --local          for a page opened as a file on this computer: no online saving,
+                   no web fonts, decisions come back as pasted JSON
   --root PROJECT   resolve bare file names, correct line numbers, and flag
                    cards whose Current text is no longer in the file
                    (chip: "Text changed since review" / "Proposed text already in file")
@@ -405,9 +407,10 @@ def finalize_meta(data, title):
     return data
 
 
-def head_extra(theme):
-    if not theme:
-        theme = {}
+def head_extra(theme, local=False):
+    theme = dict(theme or {})
+    if local:
+        theme["fontsHref"] = ""  # a local page contacts nothing
     parts = []
     href = theme.get("fontsHref", "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap")
     if href:
@@ -440,7 +443,7 @@ def build_html(data, template_path):
     tpl = open(template_path, encoding="utf-8").read()
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
     out = tpl.replace("{{TITLE}}", html.escape(data["meta"]["title"]))
-    out = out.replace("{{HEAD_EXTRA}}", head_extra(data.get("theme")))
+    out = out.replace("{{HEAD_EXTRA}}", head_extra(data.get("theme"), bool(data["meta"].get("local"))))
     out = out.replace("{{DATA}}", blob)
     return out
 
@@ -453,6 +456,7 @@ def main():
     ap.add_argument("--data", help="build from an existing data JSON instead of parsing")
     ap.add_argument("--extra", help="extra.json with meta/theme/applied/items/add/drop")
     ap.add_argument("--applied", default="", help="comma-separated ids already applied as proposed")
+    ap.add_argument("--local", action="store_true", help="build a page to open as a local file instead of publishing")
     ap.add_argument("--title", help="page title (2-4 word name)")
     ap.add_argument("--root", help="project root: resolve bare file names, fix line numbers, flag current text not found")
     ap.add_argument("--template", default=os.path.join(HERE, "template.html"))
@@ -470,6 +474,7 @@ def main():
     if extra or applied or not a.data:
         data = merge_extra(data, extra, applied)
     data = finalize_meta(data, a.title)
+    data["meta"]["local"] = a.local
     ids = [it["id"] for it in data["items"]] + [m["id"] for m in data["musts"]]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
